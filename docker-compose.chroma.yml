@@ -1,0 +1,27 @@
+# Chroma deployment override
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.chroma.yml up
+
+version: '3.8'
+
+services:
+  api:
+    environment:
+      - VECTOR_DB_TYPE=chroma
+    depends_on:
+      couchdb:
+        condition: service_healthy
+      chroma:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    environment:
+      - VECTOR_DB_TYPE=chroma
+    depends_on:
+      couchdb:
+        condition: service_healthy
+      chroma:
+        condition: service_healthy
+      redis:
+        condition: service_healthy

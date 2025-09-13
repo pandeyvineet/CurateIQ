@@ -1,0 +1,30 @@
+# PostgreSQL-only deployment override
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.postgresql.yml up
+
+version: '3.8'
+
+services:
+  api:
+    environment:
+      - DATABASE_TYPE=postgresql
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/datacurator
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    environment:
+      - DATABASE_TYPE=postgresql
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/datacurator
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Remove CouchDB dependency
+  couchdb:
+    deploy:
+      replicas: 0

@@ -1,0 +1,27 @@
+# pgvector deployment override
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.pgvector.yml up
+
+version: '3.8'
+
+services:
+  api:
+    environment:
+      - VECTOR_DB_TYPE=pgvector
+    depends_on:
+      couchdb:
+        condition: service_healthy
+      pgvector:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    environment:
+      - VECTOR_DB_TYPE=pgvector
+    depends_on:
+      couchdb:
+        condition: service_healthy
+      pgvector:
+        condition: service_healthy
+      redis:
+        condition: service_healthy

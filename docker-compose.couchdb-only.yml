@@ -1,0 +1,88 @@
+# CouchDB-only deployment (minimal setup)
+# Usage: docker-compose -f docker-compose.couchdb-only.yml up
+
+version: '3.8'
+
+services:
+  # CouchDB - Primary database
+  couchdb:
+    image: couchdb:3.3
+    environment:
+      COUCHDB_USER: admin
+      COUCHDB_PASSWORD: admin
+    ports:
+      - "5984:5984"
+    volumes:
+      - couchdb_data:/opt/couchdb/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5984/_up"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_TYPE=couchdb
+      - COUCHDB_URL=http://couchdb:5984
+      - COUCHDB_DATABASE=datacurator
+      - COUCHDB_USERNAME=admin
+      - COUCHDB_PASSWORD=admin
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=your-secret-key-change-in-production
+      - DATA_PATH=/app/data
+    volumes:
+      - ./data:/app/data
+      - ./faiss_indexes:/app/faiss_indexes
+    depends_on:
+      couchdb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+  worker:
+    build: .
+    environment:
+      - DATABASE_TYPE=couchdb
+      - COUCHDB_URL=http://couchdb:5984
+      - COUCHDB_DATABASE=datacurator
+      - COUCHDB_USERNAME=admin
+      - COUCHDB_PASSWORD=admin
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=your-secret-key-change-in-production
+      - DATA_PATH=/app/data
+    volumes:
+      - ./data:/app/data
+      - ./faiss_indexes:/app/faiss_indexes
+    depends_on:
+      couchdb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: celery -A app.tasks worker --loglevel=info
+
+  streamlit:
+    build: .
+    ports:
+      - "8501:8501"
+    environment:
+      - API_BASE_URL=http://api:8000
+    depends_on:
+      - api
+    command: streamlit run streamlit_app.py --server.port=8501 --server.address=0.0.0.0
+
+volumes:
+  couchdb_data:
